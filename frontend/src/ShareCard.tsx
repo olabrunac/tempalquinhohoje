@@ -116,11 +116,73 @@ interface ShareCardProps {
   week: ShareWeekDay[]
 }
 
+// Ajuste da nota do cartão do dia. A base começa no tamanho do CSS (16px no feed,
+// 16,8px no stories) e desce até caber com um respiro mínimo acima da listinha
+// da semana. Depois, cada evento pode encolher até 13% — só quando isso elimina
+// uma linha, evitando a sobra órfã de uma palavra/pontuação.
+const DAY_NOTE_GAP_MIN = 10
+const DAY_NOTE_BASE_MIN = 12
+const DAY_NOTE_SHRINK_MAX = 0.13
+
+function fitDayNote(note: HTMLElement, bottom: HTMLElement) {
+  const lines = Array.from(note.querySelectorAll<HTMLElement>('.sc-line'))
+  const lineCount = (el: HTMLElement) => {
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 1
+    return Math.max(1, Math.round(el.getBoundingClientRect().height / lh))
+  }
+  const gap = () => bottom.getBoundingClientRect().top - note.getBoundingClientRect().bottom
+
+  // Reset antes de medir: o estilo inline de um ajuste anterior tem que sair,
+  // senão o `fontSize` computado já viria reduzido e a base nunca voltaria.
+  note.style.fontSize = ''
+  lines.forEach((el) => {
+    el.style.fontSize = ''
+  })
+  const baseMax = parseFloat(getComputedStyle(note).fontSize) || 16
+
+  // 1) Maior base que deixa o respiro mínimo.
+  let base = DAY_NOTE_BASE_MIN
+  for (let fs = baseMax; fs >= DAY_NOTE_BASE_MIN; fs -= 0.25) {
+    note.style.fontSize = `${fs}px`
+    if (gap() >= DAY_NOTE_GAP_MIN) {
+      base = fs
+      break
+    }
+  }
+  note.style.fontSize = `${base}px`
+
+  // 2) Shrink pontual por evento: só vale a pena se eliminar uma linha.
+  const maxPct = Math.round(DAY_NOTE_SHRINK_MAX * 100)
+  lines.forEach((el) => {
+    const baseFs = parseFloat(getComputedStyle(el).fontSize) || base
+    const original = lineCount(el)
+    if (original < 2) return
+    for (let p = 1; p <= maxPct; p++) {
+      el.style.fontSize = `${(baseFs * (1 - p / 100)).toFixed(2)}px`
+      if (lineCount(el) < original) return
+    }
+    el.style.fontSize = ''
+  })
+}
+
 // Cartão para compartilhar. Renderizado on/off-screen e exportado como PNG
 // (html-to-image) no ShareModal. Roda em dev/preview; não vai pro site público.
 export default function ShareCard({ variant, day, state, events, week }: ShareCardProps) {
+  const noteRef = useRef<HTMLDivElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
   const notes = events.map((e) => e.note.trim()).filter(Boolean)
   const bigLabel = state === 'yes' ? 'SIM' : 'NÃO'
+
+  // Só remede quando o conteúdo muda de verdade — o ShareModal recria o array a
+  // cada render e remedir sem necessidade faria o texto "piscar" de tamanho.
+  const signature = `${variant}|${day}|${state}|${notes.join('\u0001')}`
+
+  useLayoutEffect(() => {
+    const note = noteRef.current
+    const bottom = bottomRef.current
+    if (!note || !bottom) return
+    fitDayNote(note, bottom)
+  }, [signature])
 
   return (
     <div className={`sc-card sc-${variant}`}>
@@ -130,9 +192,18 @@ export default function ShareCard({ variant, day, state, events, week }: ShareCa
       </div>
       <div className="sc-content">
         <div className={`sc-big sc-${state}`}>{bigLabel}</div>
-        {notes.length > 0 && <div className="sc-note">{notes.join('\n')}</div>}
+        {notes.length > 0 && (
+          <div className="sc-note" ref={noteRef}>
+            <div className="sc-note-backdrop" aria-hidden="true" />
+            {notes.map((note, i) => (
+              <span key={i} className="sc-line">
+                {note}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="sc-bottom">
+      <div className="sc-bottom" ref={bottomRef}>
         <div className="sc-week">
           {week.map((d) => (
             <div key={d.day} className={`sc-day sc-${d.state}${d.viewing ? ' sc-viewing' : ''}`}>

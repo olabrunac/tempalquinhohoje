@@ -1605,12 +1605,36 @@ body {
 }
 
 .sc-note {
+  position: relative;
+  z-index: 0;
   font-size: 16px;
   font-weight: 600;
   color: #e5e7eb;
   line-height: 1.35;
-  white-space: pre-line;
-  text-shadow: 0 0 16px rgba(0, 0, 0, 1), 0 0 36px rgba(0, 0, 0, 0.92);
+  white-space: normal;
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.9), 0 0 26px rgba(0, 0, 0, 0.8);
+}
+.sc-note .sc-line {
+  display: block;
+  text-wrap: pretty;
+}
+/* Backdrop escuro desfocado atrás do bloco de notas: separa o texto do confete
+   sem "comer" as bordas do glifo (que era o que dava o ar opaco quando a sombra
+   era colada no texto). É um elemento real, não um ::before, pra exportação via
+   html-to-image também pegar o fundo. */
+.sc-note-backdrop {
+  position: absolute;
+  inset: -16px -20px;
+  z-index: -1;
+  border-radius: 22px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.68) 52%,
+    rgba(0, 0, 0, 0) 78%
+  );
+  filter: blur(6px);
+  pointer-events: none;
 }
 .sc-story .sc-note {
   font-size: 16.8px;
