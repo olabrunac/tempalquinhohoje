@@ -430,6 +430,10 @@ export default function MainScreen() {
                   <span className="notice-dot" aria-hidden="true" />
                   próximo palquinho: {fmtShort(nextYes.day)}
                 </button>
+              ) : !hasPalquinho && today ? (
+                <div className="day-notice day-notice-empty" aria-label="nenhum palquinho agendado">
+                  nenhum palquinho agendado
+                </div>
               ) : null}
               {voteError && <span className="poll-error" role="alert">{voteError}</span>}
             </div>
