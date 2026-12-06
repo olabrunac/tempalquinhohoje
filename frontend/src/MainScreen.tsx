@@ -432,6 +432,7 @@ export default function MainScreen() {
                 </button>
               ) : !hasPalquinho && today ? (
                 <div className="day-notice day-notice-empty" aria-label="nenhum palquinho agendado">
+                  <span className="notice-dot notice-dot-empty" aria-hidden="true" />
                   nenhum palquinho agendado
                 </div>
               ) : null}
